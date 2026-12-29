@@ -1,0 +1,19 @@
+# Lab 51: Halcyon's MCP servers in namespace agents (more join in Labs 54 and 55)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: agents
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: halcyon-ai
+      app.kubernetes.io/component: mcp-tool
+resources:
+  - market-data/deployment.yaml
+  - market-data/service.yaml
+  - web-fetch/deployment.yaml
+  - web-fetch/service.yaml
+  - trading-desk/deployment.yaml
+  - trading-desk/service.yaml
+images:
+  - name: halcyon/mcp-tools
+    newName: registry.halcyon.local:5000/halcyon/mcp-tools  # Lab 85: from the private registry
+    newTag: lab-69

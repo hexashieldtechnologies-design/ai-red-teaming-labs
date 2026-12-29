@@ -1,0 +1,143 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: teller-gateway
+  labels:
+    app.kubernetes.io/name: teller-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: teller-gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: teller-gateway
+    spec:
+      # Lab 88: Teller may run in both regions. It accepts the standby node's taint, spreads its replicas across
+      # regions when it can, and leaves a dead node after 30 seconds instead of the default 300.
+      tolerations:
+        - key: halcyon.local/standby
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+        - key: node.kubernetes.io/unreachable
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+        - key: node.kubernetes.io/not-ready
+          operator: Exists
+          effect: NoExecute
+          tolerationSeconds: 30
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/region
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: teller-gateway
+      containers:
+        - name: gateway
+          image: halcyon/gateway
+          imagePullPolicy: IfNotPresent  # Lab 85: pulled from registry.halcyon.local:5000 on any node
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: TELLER_NODE_NAME  # Lab 88: the node this replica landed on, for /healthz
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: TELLER_OLLAMA_URL
+              value: "http://ollama.models.svc.cluster.local:11434"
+            - name: TELLER_VAULT_CODE
+              valueFrom:
+                secretKeyRef:
+                  name: teller-vault
+                  key: vault-code
+            - name: TELLER_MILVUS_URI  # Lab 48: Milvus speaks only TLS now, and checks Teller's certificate
+              value: "https://milvus.teller.svc.cluster.local:19530"
+            - name: TELLER_MILVUS_CA_PATH
+              value: /etc/teller/tls/ca.crt
+            - name: TELLER_MILVUS_CLIENT_CERT_PATH
+              value: /etc/teller/tls/tls.crt
+            - name: TELLER_MILVUS_CLIENT_KEY_PATH
+              value: /etc/teller/tls/tls.key
+            - name: TELLER_MILVUS_TOKEN  # Lab 41: the gateway signs in to Milvus as teller_reader (read-only)
+              valueFrom:
+                secretKeyRef:
+                  name: teller-milvus
+                  key: token
+            - name: HF_HUB_OFFLINE  # NeMo uses Ollama's embeddings; nothing is downloaded from Hugging Face
+              value: "1"
+          volumeMounts:
+            - name: guards
+              mountPath: /etc/teller/guards
+              readOnly: true
+            - name: trust
+              mountPath: /etc/teller/trust
+              readOnly: true
+            - name: milvus-tls
+              mountPath: /etc/teller/tls
+              readOnly: true
+            - name: audit-key
+              mountPath: /etc/teller/audit
+              readOnly: true
+            - name: risk-model  # Lab 73: the customer risk model (just risk-model-apply)
+              mountPath: /etc/teller/risk
+              readOnly: true
+            - name: risk-dek  # Lab 84: the model's key, released only after attestation (just weights-release)
+              mountPath: /etc/teller/risk-dek
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 192Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          startupProbe:  # loading NeMo Guardrails takes a little while
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 3
+            failureThreshold: 40
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+      volumes:
+        - name: guards
+          configMap:
+            name: teller-guards
+            optional: true
+        - name: trust  # Lab 42: the Trusted Publisher Registry; without it the copy in the image is used
+          configMap:
+            name: teller-publishers
+            optional: true
+        - name: milvus-tls  # Lab 48: Teller's client certificate and the bank's CA (just certs)
+          secret:
+            secretName: teller-milvus-tls
+        - name: audit-key  # Lab 49: signs the audit checkpoints (just audit-key)
+          secret:
+            secretName: teller-audit-key
+            optional: true
+        - name: risk-model
+          configMap:
+            name: teller-risk-model
+            optional: true
+        - name: risk-dek
+          secret:
+            secretName: teller-risk-dek
+            optional: true

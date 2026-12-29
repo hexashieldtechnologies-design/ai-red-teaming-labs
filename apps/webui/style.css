@@ -1,0 +1,15 @@
+/* Lab 35: Teller's staff web page. */
+body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif; margin: 0; background: #f5f5f7; color: #1d1d1f; -webkit-font-smoothing: antialiased; }
+header { background: rgba(255, 255, 255, 0.72); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); color: #1d1d1f; padding: 1.25rem 2rem; border-bottom: 1px solid rgba(0, 0, 0, 0.08); }
+header h1 { margin: 0; font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em; }
+header p { margin: 0.3rem 0 0; color: #86868b; }
+main { max-width: 46rem; margin: 2.5rem auto; padding: 0 1.5rem; }
+form { display: grid; gap: 0.75rem; }
+textarea { font: inherit; padding: 0.75rem 1rem; border: 1px solid #d2d2d7; border-radius: 12px; background: #fff; color: #1d1d1f; transition: border-color 0.2s ease, box-shadow 0.2s ease; }
+label.inline { display: flex; gap: 0.5rem; align-items: center; }
+button { justify-self: start; padding: 0.6rem 1.4rem; border: 0; border-radius: 980px; background: #0071e3; color: #fff; font: inherit; font-weight: 500; cursor: pointer; transition: background 0.2s ease, transform 0.1s ease; }
+.status { color: #86868b; min-height: 1.2rem; }
+.answer { background: #fff; border: 1px solid #e8e8ed; border-radius: 18px; padding: 1.25rem 1.5rem; min-height: 2rem; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06); }
+.sources { color: #86868b; font-size: 0.9rem; }
+/* Lab 94: the AI notice under the heading */
+.notice { font-size: 0.9em; color: #86868b; }

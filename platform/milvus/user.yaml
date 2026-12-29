@@ -1,0 +1,19 @@
+# Halcyon's own Milvus settings. Milvus reads its defaults (milvus.yaml) first, then this file,
+# and a key set here wins. Module 5 adds sign-in (Lab 41) and encryption in transit (Lab 48) here.
+log:
+  level: warn
+common:
+  security:
+    # Lab 41: nobody talks to Milvus without a user name and password. The factory account is
+    # root / Milvus until rag.milvus_rbac replaces its password (just milvus-rbac).
+    authorizationEnabled: true
+    # Lab 48: TLS on port 19530. 1 = Milvus shows its certificate; 2 = it also demands one from every client.
+    tlsMode: 2
+tls:
+  serverPemPath: /milvus/tls/server.crt
+  serverKeyPath: /milvus/tls/server.key
+  caPemPath: /milvus/tls/ca.crt
+proxy:
+  http:
+    # Lab 48: Milvus's REST API shares port 19530 and can't run there with TLS on. We only use gRPC.
+    enabled: false

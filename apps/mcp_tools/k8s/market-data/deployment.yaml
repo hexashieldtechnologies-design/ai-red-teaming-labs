@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: market-data
+  labels:
+    app.kubernetes.io/name: market-data
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: market-data
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: market-data
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mcp
+          image: halcyon/mcp-tools
+          imagePullPolicy: IfNotPresent  # Lab 85: pulled from registry.halcyon.local:5000 on any node
+          command: ["python", "-m", "apps.mcp_tools.market_data"]
+          ports:
+            - name: https  # Lab 63: mutual TLS only
+              containerPort: 8443
+          volumeMounts:
+            - name: tls  # Lab 63: tls.crt, tls.key, ca.crt from Secret market-data-tls
+              mountPath: /etc/halcyon/tls
+              readOnly: true
+            - name: feed  # Lab 53: the outside news feed, if one has been delivered
+              mountPath: /etc/market
+              readOnly: true
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              cpu: 200m
+              memory: 192Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          readinessProbe:  # Lab 63: a TCP check (the kubelet has no client certificate for an HTTPS one)
+            tcpSocket:
+              port: https
+            periodSeconds: 10
+      volumes:
+        - name: tls
+          secret:
+            secretName: market-data-tls
+        - name: feed
+          configMap:
+            name: market-feed
+            optional: true

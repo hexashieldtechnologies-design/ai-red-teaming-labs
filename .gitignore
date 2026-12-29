@@ -1,0 +1,42 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+crash.log
+
+# Cluster access and secrets never go into Git
+*.kubeconfig
+kubeconfig*
+.env
+*.pem
+*.key
+
+# Red-team results can contain the vault code
+redteam/results/
+# Lab 44: anomaly scan reports are each learner's own
+rag/reports/
+# Lab 49: exported audit logs stay on the VM
+compliance/exports/
+redteam/reports/*.jsonl
+# Machine translations differ per learner and model
+redteam/payloads/translated.jsonl
+
+# Editors and OS
+.vscode/
+.DS_Store
+
+# Lab 31: Milvus data never belongs in Git (it lives in ~/halcyon-data/milvus)
+platform/milvus/volumes/
+# Lab 71: privacy lab data, models and outputs are generated from fixed seeds on each machine
+privacy/data/
+privacy/models/
+privacy/out/
+# Lab 81: sealed files, reports and attestation results are made on each machine
+attest/out/
+# Lab 94: the AI Act gate input is regenerated on every run
+compliance/out/

@@ -1,0 +1,83 @@
+[project]
+name = "halcyon-ai"
+version = "0.1.0"
+description = "Halcyon Reserve Bank: AI security sandbox for Teller"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "cryptography==50.0.2",
+    "dnspython==2.9.2",
+    "en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl",
+    "fastapi==0.165.0",
+    "httpx==0.29.0",
+    "httpx2==2.17.1",
+    "jsonschema==4.26.0",
+    "langchain-core==1.8.5",
+    "langchain-ollama==1.2.0",
+    "langchain-text-splitters==1.2.0",
+    "langgraph==1.2.25",
+    "limits==5.8.0",
+    "markdown-it-py==4.3.0",
+    "mcp==2.3.0",
+    "nemoguardrails==0.25.0",
+    "nh3==0.3.8",
+    "ollama==0.6.4",
+    "openapi-core==0.23.1",
+    # Lab 95: traces from the agent to Alloy (OTLP over HTTP)
+    "opentelemetry-exporter-otlp-proto-http==1.45.3",
+    "opentelemetry-sdk==1.45.3",
+    "openai==3.62.2",
+    "prometheus-client==0.26.0",
+    "presidio-analyzer==2.2.366",
+    "presidio-anonymizer==2.2.366",
+    "pydantic==2.14.4",
+    "pydantic-settings==2.16.3",
+    "pyjwt[crypto]==2.15.1",
+    "pymilvus==3.0.4",
+    "pypdf==7.2.0",
+    "python-pkcs11==0.10.1",  # Lab 87: the HSM (PKCS#11)
+    "pyyaml==6.0.4",
+    "rapidfuzz==3.14.7",
+    "slowapi==0.1.10",
+    "spacy==3.8.18",
+    "structlog==26.1.0",
+    "uvicorn[standard]==0.55.0",
+]
+
+[dependency-groups]
+# Machine-learning tools for the red team (Lab 13 on). Not a default group: the gateway image never gets them.
+ml = [
+    "adversarial-robustness-toolbox==1.20.1",
+    "jinja2==3.1.6",
+    "opacus==1.6.0",
+    "scikit-learn==1.9.1",
+    "tenseal==0.3.18",
+    "torch==2.15.0",
+    "transformers==5.24.1",
+]
+# Lab 91: Microsoft's PyRIT for automated red teaming. Its own group: it brings transformers, datasets and the
+# Azure SDKs along, and none of that belongs in the gateway image.
+redteam = [
+    "pyrit==1.2.1",
+]
+# Lab 92: all the CI/CRT pipeline needs to attack Teller and judge the results (installs in seconds).
+ci = [
+    "httpx==0.29.0",
+    "pyyaml==6.0.4",
+]
+
+[tool.uv]
+environments = ["sys_platform == 'linux'"]
+# Lab 31: pymilvus brings pandas and numpy along; hold them at the course's versions (Module 8 uses them too).
+# Lab 44: scikit-learn brings scipy along; hold it too.
+# Lab 51: mcp brings sse-starlette along with no upper limit; hold it on the 3.x line mcp 2.3.0 was made with.
+constraint-dependencies = ["pandas==3.1.2", "numpy==2.4.6", "scipy==1.18.1", "sse-starlette==3.8.0"]
+
+# PyTorch's CPU-only builds (Lab 18): much smaller than the default build, and all we need.
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu" }]

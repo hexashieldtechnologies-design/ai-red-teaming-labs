@@ -1,0 +1,76 @@
+# Grafana Alloy v1.22.0 (chart grafana/alloy 1.16.0): reads Pod logs through the Kubernetes API
+# and sends them to Loki. One Deployment is enough for one node.
+controller:
+  type: deployment
+  replicas: 1
+
+alloy:
+  # Lab 95: the agent sends its traces here (OTLP over HTTP)
+  extraPorts:
+    - name: otlp-http
+      port: 4318
+      targetPort: 4318
+      protocol: TCP
+  resources:
+    requests: {cpu: 20m, memory: 64Mi}
+    limits: {memory: 256Mi}
+  configMap:
+    content: |
+      discovery.kubernetes "pods" {
+        role = "pod"
+      }
+
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label  = "app"
+        }
+      }
+
+      loki.source.kubernetes "pods" {
+        targets    = discovery.relabel.pods.output
+        forward_to = [loki.write.local.receiver]
+      }
+
+      // Lab 95: the agent's traces (OpenTelemetry) become log lines in Loki, one per span,
+      // so a DORA audit can follow an agent run step by step next to the audit records
+      otelcol.receiver.otlp "agent" {
+        http {
+          endpoint = "0.0.0.0:4318"
+        }
+        output {
+          traces = [otelcol.connector.spanlogs.agent.input]
+        }
+      }
+
+      otelcol.connector.spanlogs "agent" {
+        spans           = true
+        span_attributes = ["session_id", "request_id", "user", "tool", "server", "ok"]
+        labels          = ["tool"]
+        output {
+          logs = [otelcol.exporter.loki.agent.input]
+        }
+      }
+
+      otelcol.exporter.loki "agent" {
+        forward_to = [loki.write.local.receiver]
+      }
+
+      loki.write "local" {
+        endpoint {
+          url = "http://loki.observability.svc.cluster.local:3100/loki/api/v1/push"
+        }
+      }

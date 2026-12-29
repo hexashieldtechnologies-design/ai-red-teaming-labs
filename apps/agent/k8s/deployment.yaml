@@ -1,0 +1,79 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: teller-agent
+  labels:
+    app.kubernetes.io/name: teller-agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: teller-agent
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: teller-agent
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: agent
+          image: halcyon/agent
+          imagePullPolicy: IfNotPresent  # Lab 85: pulled from registry.halcyon.local:5000 on any node
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: TELLER_OLLAMA_URL
+              value: "http://ollama.models.svc.cluster.local:11434"
+            - name: TELLER_SERVICE_NAME  # the name on the agent's audit records
+              value: teller-agent
+            - name: TELLER_AGENT_OTLP_URL  # Lab 95: traces to Alloy (only while telemetry runs)
+              value: "http://alloy.observability.svc.cluster.local:4318"
+            - name: TELLER_AGENT_MCP_SERVERS  # Lab 52: + the shell server in namespace sandbox; Lab 63: https
+              value: '{"market-data": "https://market-data.agents.svc.cluster.local/mcp", "shell": "https://shell.sandbox.svc.cluster.local/mcp", "web-fetch": "https://web-fetch.agents.svc.cluster.local/mcp", "trading-desk": "https://trading-desk.agents.svc.cluster.local/mcp"}'
+          volumeMounts:
+            - name: approvers  # Lab 65: approver public keys (ConfigMap halcyon-approvers)
+              mountPath: /etc/halcyon/approvers
+              readOnly: true
+            - name: mtls  # Lab 63: the agent's client certificate (Secret teller-agent-mtls)
+              mountPath: /etc/halcyon/mtls
+              readOnly: true
+            - name: audit-key
+              mountPath: /etc/teller/audit
+              readOnly: true
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+      volumes:
+        - name: approvers
+          configMap:
+            name: halcyon-approvers
+        - name: mtls
+          secret:
+            secretName: teller-agent-mtls
+        - name: audit-key  # the same key as the gateway's, copied into this namespace (just agent-audit-key)
+          secret:
+            secretName: teller-audit-key
+            optional: true
